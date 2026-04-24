@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice Rewriter</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222;
+    --border: #2e2e2e;
+    --text: #e8e6e0;
+    --muted: #666;
+    --accent: #c8f060;
+    --accent-dim: #8fb83a;
+    --red: #ff4444;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1.5rem;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  header h1 {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.4rem;
+  }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .field {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+  }
+
+  .field label {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
+  .field select,
+  .field input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--text);
+    cursor: pointer;
+    appearance: none;
+  }
+
+  .field select option {
+    background: #1a1a1a;
+  }
+
+  .mic-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 2rem 0 1rem;
+  }
+
+  #recordBtn {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+  }
+
+  #recordBtn:hover {
+    border-color: var(--accent);
+  }
+
+  #recordBtn.recording {
+    border-color: var(--red);
+    background: rgba(255,68,68,0.08);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,68,68,0.3); }
+    50% { box-shadow: 0 0 0 12px rgba(255,68,68,0); }
+  }
+
+  #recordBtn svg { transition: all 0.2s; }
+  #recordBtn.recording svg { color: var(--red); }
+
+  #statusText {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    min-height: 1rem;
+  }
+
+  #statusText.active { color: var(--red); }
+  #statusText.done { color: var(--accent); }
+
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-header {
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .panel-header .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .panel-header .dot.raw { background: #555; }
+  .panel-header .dot.rewrite { background: var(--accent-dim); }
+
+  .panel-body {
+    padding: 1rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.75;
+    color: var(--text);
+    min-height: 160px;
+    flex: 1;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .panel-body .interim {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .panel-body .placeholder {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .panel-body .loading {
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 7px 14px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { border-color: var(--text); color: var(--text); }
+
+  .btn.primary {
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .btn.primary:hover {
+    background: rgba(200,240,96,0.08);
+  }
+
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    height: 20px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .waveform.active { opacity: 1; }
+
+  .bar {
+    width: 3px;
+    background: var(--red);
+    border-radius: 2px;
+    height: 4px;
+    animation: wave 0.8s ease-in-out infinite;
+  }
+
+  .bar:nth-child(1) { animation-delay: 0s; }
+  .bar:nth-child(2) { animation-delay: 0.1s; }
+  .bar:nth-child(3) { animation-delay: 0.2s; }
+  .bar:nth-child(4) { animation-delay: 0.3s; }
+  .bar:nth-child(5) { animation-delay: 0.2s; }
+  .bar:nth-child(6) { animation-delay: 0.1s; }
+  .bar:nth-child(7) { animation-delay: 0s; }
+
+  @keyframes wave {
+    0%, 100% { height: 4px; }
+    50% { height: 18px; }
+  }
+
+  @media (max-width: 560px) {
+    .row, .panels { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Voice Rewriter</h1>
+  <p>speak → transcribe → rewrite with claude</p>
+</header>
+
+<div class="container">
+
+  <div class="row">
+    <div class="field">
+      <label>Rewrite style</label>
+      <select id="style">
+        <option value="clean, polished prose">Clean prose</option>
+        <option value="concise bullet points">Bullet points</option>
+        <option value="a formal professional email">Formal email</option>
+        <option value="a brief concise summary">Concise summary</option>
+        <option value="a casual friendly message">Casual message</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Anthropic API key</label>
+      <input type="password" id="apiKey" placeholder="sk-ant-api03-..." />
+    </div>
+  </div>
+
+  <div class="mic-area">
+    <div class="waveform" id="waveform">
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+      <div class="bar"></div>
+    </div>
+    <button id="recordBtn" onclick="toggleRecord()">
+      <svg id="micIcon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="color:#e8e6e0">
+        <rect x="9" y="2" width="6" height="11" rx="3"/>
+        <path d="M5 10a7 7 0 0014 0M12 19v3M9 22h6"/>
+      </svg>
+    </button>
+    <span id="statusText">click to record</span>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header"><span class="dot raw"></span>raw transcript</div>
+      <div class="panel-body" id="rawBox"><span class="placeholder">your words will appear here…</span></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="dot rewrite"></span>rewritten by claude</div>
+      <div class="panel-body" id="rewriteBox"><span class="placeholder">rewrite will appear here…</span></div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" onclick="rewriteNow()">rewrite ↗</button>
+    <button class="btn" onclick="copyResult()">copy result</button>
+    <button class="btn" onclick="clearAll()">clear</button>
+  </div>
+
+</div>
+
+<script>
+  let recognition = null;
+  let isRecording = false;
+  let finalText = '';
+  let interimText = '';
+
+  const rawBox = document.getElementById('rawBox');
+  const rewriteBox = document.getElementById('rewriteBox');
+  const statusText = document.getElementById('statusText');
+  const recordBtn = document.getElementById('recordBtn');
+  const waveform = document.getElementById('waveform');
+
+  function updateRawBox() {
+    if (!finalText && !interimText) {
+      rawBox.innerHTML = '<span class="placeholder">your words will appear here…</span>';
+      return;
+    }
+    rawBox.innerHTML = finalText + (interimText ? '<span class="interim"> ' + interimText + '</span>' : '');
+  }
+
+  function initRecognition() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      setStatus('Speech API not supported — use Chrome', '');
+      return null;
+    }
+    const r = new SR();
+    r.continuous = true;
+    r.interimResults = true;
+    r.lang = 'en-US';
+
+    r.onresult = (e) => {
+      interimText = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) {
+          finalText += e.results[i][0].transcript + ' ';
+        } else {
+          interimText += e.results[i][0].transcript;
+        }
+      }
+      updateRawBox();
+    };
+
+    r.onerror = (e) => {
+      setStatus('Error: ' + e.error, '');
+      stopRecording();
+    };
+
+    r.onend = () => {
+      if (isRecording) r.start();
+    };
+
+    return r;
+  }
+
+  function toggleRecord() {
+    isRecording ? stopRecording() : startRecording();
+  }
+
+  function startRecording() {
+    recognition = initRecognition();
+    if (!recognition) return;
+    recognition.start();
+    isRecording = true;
+    recordBtn.classList.add('recording');
+    waveform.classList.add('active');
+    setStatus('recording… click to stop', 'active');
+  }
+
+  function stopRecording() {
+    if (recognition) {
+      recognition.onend = null;
+      recognition.stop();
+      recognition = null;
+    }
+    isRecording = false;
+    interimText = '';
+    updateRawBox();
+    recordBtn.classList.remove('recording');
+    waveform.classList.remove('active');
+    setStatus('stopped — rewriting…', '');
+    if (finalText.trim()) rewriteNow();
+    else setStatus('click to record', '');
+  }
+
+  function setStatus(msg, cls) {
+    statusText.textContent = msg;
+    statusText.className = cls || '';
+  }
+
+  async function rewriteNow() {
+    const raw = finalText.trim() || rawBox.innerText.trim();
+    if (!raw || raw === 'your words will appear here…') {
+      setStatus('nothing to rewrite yet', ''); return;
+    }
+    const key = document.getElementById('apiKey').value.trim();
+    if (!key) { setStatus('enter your api key first', ''); return; }
+    const style = document.getElementById('style').value;
+
+    rewriteBox.innerHTML = '<span class="loading"><span class="spinner"></span>asking claude…</span>';
+    setStatus('asking claude…', '');
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: `Rewrite the following spoken transcription as ${style}. Remove filler words (um, uh, like, you know, so), fix grammar and punctuation, and make it polished and clear. Return only the rewritten text with no preamble or explanation.\n\nTranscript:\n${raw}`
+          }]
+        })
+      });
+
+      const data = await res.json();
+      if (data.error) {
+        rewriteBox.innerHTML = '<span style="color:#ff4444">Error: ' + data.error.message + '</span>';
+        setStatus('claude returned an error', '');
+      } else {
+        rewriteBox.textContent = data.content[0].text;
+        setStatus('done ✓', 'done');
+      }
+    } catch (err) {
+      rewriteBox.innerHTML = '<span style="color:#ff4444">Request failed: ' + err.message + '</span>';
+      setStatus('request failed', '');
+    }
+  }
+
+  function copyResult() {
+    const text = rewriteBox.textContent;
+    if (!text || text === 'rewrite will appear here…') return;
+    navigator.clipboard.writeText(text).then(() => setStatus('copied to clipboard ✓', 'done'));
+  }
+
+  function clearAll() {
+    finalText = '';
+    interimText = '';
+    updateRawBox();
+    rewriteBox.innerHTML = '<span class="placeholder">rewrite will appear here…</span>';
+    setStatus('click to record', '');
+  }
+</script>
+</body>
+</html>
