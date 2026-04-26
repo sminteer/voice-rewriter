@@ -282,6 +282,11 @@
     border-radius: 2px;
     height: 4px;
     animation: wave 0.8s ease-in-out infinite;
+    animation-play-state: paused;
+  }
+
+  .waveform.active .bar {
+    animation-play-state: running;
   }
 
   .bar:nth-child(1) { animation-delay: 0s; }
@@ -315,6 +320,7 @@
     <div class="field">
       <label>Rewrite style</label>
       <select id="style">
+        <option value="a Slack message for friendly colleagues: one short intro sentence summarising the topic, then the key points as bullet points. Slightly informal but professional — the kind of tone you'd use with a teammate you know well. No greetings, no sign-off, no emojis." selected>Slack</option>
         <option value="clean, polished prose">Clean prose</option>
         <option value="concise bullet points">Bullet points</option>
         <option value="a formal professional email">Formal email</option>
